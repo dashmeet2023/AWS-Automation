@@ -383,8 +383,11 @@ def send_challenge_email(
     if not service:
         service = authenticate_gmail()
 
-    challenge_title = challenge_json.get("challenge_title", "AWS Builder Challenge")
-    subject = f"New AWS Weekend Challenge: {challenge_title}"
+    challenge_title = challenge_json.get("challenge_title") or "AWS Builder Challenge"
+    if challenge_title.strip().lower().startswith("weekend challenge"):
+        subject = f"AWS Alert: {challenge_title}"
+    else:
+        subject = f"New AWS Weekend Challenge: {challenge_title}"
 
     # Build MIME message with text and HTML alternatives
     message = MIMEMultipart("alternative")
