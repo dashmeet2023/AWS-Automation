@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+debug/
+.playwright/
+credentials.json
+token.json
+client_secret*.json

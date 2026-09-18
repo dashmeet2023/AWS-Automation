@@ -1,0 +1,15 @@
+# AWS Builder Center Challenge Pipeline - Dependencies
+# =====================================================
+# Playwright: JS-rendered SPA scraping
+playwright>=1.52.0
+
+# Gemini SDK: structured AI extraction & planning
+google-genai>=2.0.0
+
+# Gmail API & OAuth client
+google-api-python-client>=2.100.0
+google-auth-httplib2>=0.2.0
+google-auth-oauthlib>=1.2.0
+
+# Environment management (.env)
+python-dotenv>=1.0.0
