@@ -232,6 +232,7 @@ def run_pipeline() -> int:
         print(f"    [Implementation plan generated successfully - Est: {plan_data.get('time_estimate', 'N/A')}]")
 
         # 4. Dispatch email notification via Gmail API
+        email_ok = True
         if not args.no_email and recipient_email:
             print(f"    Sending alert email to {recipient_email} via Gmail API...")
             try:
@@ -242,16 +243,20 @@ def run_pipeline() -> int:
                     challenge_url=ch_url,
                 )
                 print(f"    [Email delivered! Message ID: {msg_resp.get('id')}]")
+                email_ok = True
             except Exception as e:
                 logger.error("Failed to send email alert for %s: %s", ch_title, e)
+                email_ok = False
                 has_errors = True
         elif args.no_email:
             print("    [--no-email flag active - email dispatch skipped]")
+            email_ok = True
         else:
             print("    [No recipient email configured - email dispatch skipped]")
+            email_ok = True
 
-        # 5. Persist state
-        if not args.dry_run and not args.force:
+        # 5. Persist state (only if email was successful or intentionally skipped)
+        if not args.dry_run and email_ok:
             try:
                 save_seen_challenge(
                     challenge_id=ch_id,
@@ -262,6 +267,8 @@ def run_pipeline() -> int:
             except Exception as e:
                 logger.error("Failed to persist seen challenge %s: %s", ch_id, e)
                 has_errors = True
+        elif not email_ok:
+            print(f"    [WARNING] Email failed - {ch_id} will be retried on next run")
 
         processed_count += 1
 

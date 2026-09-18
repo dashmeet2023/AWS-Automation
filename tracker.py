@@ -99,6 +99,11 @@ def save_seen_challenge(
         except (json.JSONDecodeError, IOError):
             records = []
 
+    # Avoid recording duplicate IDs
+    if any(r.get("challenge_id") == challenge_id for r in records):
+        logger.info("Challenge %s already recorded in %s. Skipping duplicate.", challenge_id, path)
+        return
+
     # Append the new record
     records.append({
         "challenge_id": challenge_id,
