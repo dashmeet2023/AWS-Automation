@@ -115,8 +115,22 @@ def authenticate_gmail(
 
 
 # ---------------------------------------------------------------------------
-# Email HTML Template Builder
+# Jacket Reward Detection & HTML Template Builder
 # ---------------------------------------------------------------------------
+def is_jacket_challenge(challenge_json: dict[str, Any]) -> bool:
+    """
+    Check if the challenge offers or references the AWS Builder Jacket.
+    Inspects swag, prize, title, and summary for 'jacket' (case-insensitive).
+    """
+    fields_to_check = [
+        str(challenge_json.get("swag") or ""),
+        str(challenge_json.get("prize") or ""),
+        str(challenge_json.get("challenge_title") or ""),
+        str(challenge_json.get("brief_summary") or ""),
+    ]
+    return any("jacket" in text.lower() for text in fields_to_check)
+
+
 def build_challenge_email_html(
     challenge_json: dict[str, Any],
     plan_json: dict[str, Any],
@@ -150,6 +164,21 @@ def build_challenge_email_html(
     pitfalls = plan_json.get("common_pitfalls") or []
 
     url = challenge_url or "#"
+
+    # Jacket priority banner
+    jacket_banner_html = ""
+    if is_jacket_challenge(challenge_json):
+        jacket_banner_html = """
+                            <!-- Jacket High Priority Alert Banner -->
+                            <div style="background-color:#fff8e1; border:1px solid #ffe082; border-left:5px solid #ff9900; border-radius:6px; padding:14px 18px; margin-bottom:24px;">
+                                <div style="color:#b25e00; font-size:14px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">
+                                    &#129509; PRIZE ALERT: AWS BUILDER JACKET DETECTED!
+                                </div>
+                                <p style="margin:0; color:#5d4037; font-size:14px; line-height:1.5;">
+                                    This challenge offers the <strong>AWS Builder Jacket</strong>! These awards are typically speed-based (awarded to the <strong>first 50 qualifying submissions</strong>). Prioritize building, deploying, and publishing your article early to claim your jacket.
+                                </p>
+                            </div>
+        """
 
     # Key details rows (only show prize/swag if not null)
     detail_rows = []
@@ -224,7 +253,7 @@ def build_challenge_email_html(
                     <!-- Main Body -->
                     <tr>
                         <td style="padding:28px;">
-                            
+                            {jacket_banner_html}
                             <!-- Summary -->
                             <div style="margin-bottom:24px;">
                                 <h2 style="color:#232f3e; font-size:17px; margin:0 0 8px 0;">Overview</h2>
@@ -306,7 +335,17 @@ def build_challenge_email_text(
     swag = challenge_json.get("swag")
     url = challenge_url or ""
 
-    lines = [
+    lines = []
+    if is_jacket_challenge(challenge_json):
+        lines.extend([
+            "*" * 65,
+            "[!] PRIZE ALERT: AWS BUILDER JACKET DETECTED!",
+            "Speed is critical: Typically limited to first 50 qualifying entries!",
+            "*" * 65,
+            "",
+        ])
+
+    lines.extend([
         f"NEW AWS BUILDER CHALLENGE: {title}",
         f"Link: {url}",
         "=" * 60,
@@ -314,7 +353,7 @@ def build_challenge_email_text(
         "OVERVIEW:",
         summary,
         "",
-    ]
+    ])
 
     if deadline:
         lines.append(f"Deadline: {deadline}")
@@ -385,9 +424,14 @@ def send_challenge_email(
 
     challenge_title = challenge_json.get("challenge_title") or "AWS Builder Challenge"
     if challenge_title.strip().lower().startswith("weekend challenge"):
-        subject = f"AWS Alert: {challenge_title}"
+        base_subject = f"AWS Alert: {challenge_title}"
     else:
-        subject = f"New AWS Weekend Challenge: {challenge_title}"
+        base_subject = f"New AWS Weekend Challenge: {challenge_title}"
+
+    if is_jacket_challenge(challenge_json):
+        subject = f"🧥 [JACKET ALERT] {base_subject}"
+    else:
+        subject = base_subject
 
     # Build MIME message with text and HTML alternatives
     message = MIMEMultipart("alternative")

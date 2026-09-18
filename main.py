@@ -42,6 +42,7 @@ from gemini_plan import generate_implementation_plan
 from gmail_sender import (
     GmailAuthExpiredError,
     authenticate_gmail,
+    is_jacket_challenge,
     send_challenge_email,
     send_simple_email,
 )
@@ -281,6 +282,8 @@ def run_pipeline() -> int:
             continue
 
         print("    [Metadata extracted successfully]")
+        if is_jacket_challenge(extracted_data):
+            print("    [!] 🧥 PRIZE ALERT: AWS BUILDER JACKET DETECTED IN THIS CHALLENGE!")
 
         # 3. Generate implementation plan with Gemini
         print("    Generating implementation plan with Gemini...")
