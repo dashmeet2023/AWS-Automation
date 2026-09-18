@@ -35,6 +35,14 @@ TOKEN_FILE = os.path.join(
 )
 
 
+class GmailAuthExpiredError(Exception):
+    """
+    Raised when Gmail OAuth token has expired or is invalid, cannot be refreshed,
+    and no interactive credentials.json exists to re-authenticate (e.g. in headless CI/CD).
+    """
+    pass
+
+
 # ---------------------------------------------------------------------------
 # Authentication
 # ---------------------------------------------------------------------------
@@ -45,9 +53,9 @@ def authenticate_gmail(
     """
     Authenticate with Gmail API using OAuth 2.0.
 
-    On the first run, opens the browser to grant permission and saves the
-    token to token.json. On subsequent runs, uses the cached token and
-    refreshes it automatically if expired.
+    On subsequent runs, uses the cached token and refreshes it automatically.
+    If the refresh fails and no credentials.json exists (such as in headless CI),
+    raises a loud GmailAuthExpiredError immediately.
 
     Args:
         credentials_path: Path to credentials.json downloaded from Google Cloud.
@@ -55,6 +63,9 @@ def authenticate_gmail(
 
     Returns:
         Gmail API service resource.
+
+    Raises:
+        GmailAuthExpiredError: When token cannot be refreshed and cannot be recovered.
     """
     creds = None
 
@@ -62,32 +73,40 @@ def authenticate_gmail(
         try:
             creds = Credentials.from_authorized_user_file(token_path, SCOPES)
         except Exception as e:
-            logger.warning("Could not load existing token.json (%s). Re-authenticating.", e)
+            logger.warning("Could not parse existing token.json (%s).", e)
             creds = None
 
-    # If no valid credentials available, let the user log in.
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            logger.info("Refreshing expired Gmail OAuth token...")
+    # If no valid credentials available or token expired, attempt refresh
+    if creds and not creds.valid:
+        if creds.expired and creds.refresh_token:
+            logger.info("Attempting to refresh expired Gmail OAuth token...")
             try:
                 creds.refresh(Request())
+                logger.info("Gmail OAuth token refreshed successfully.")
+                # Save refreshed token back to disk
+                with open(token_path, "w", encoding="utf-8") as token_file:
+                    token_file.write(creds.to_json())
             except Exception as e:
-                logger.warning("Token refresh failed (%s). Triggering fresh OAuth flow.", e)
+                logger.error("Token refresh failed: %s", e)
                 creds = None
+        else:
+            logger.warning("Existing token is invalid and has no refresh token.")
+            creds = None
 
-        if not creds:
-            if not os.path.exists(credentials_path):
-                raise FileNotFoundError(
-                    f"OAuth client credentials not found at: {credentials_path}\n"
-                    "Please create OAuth client credentials in Google Cloud Console, "
-                    "download the JSON, and save it as 'credentials.json' in the project directory."
-                )
+    # If creds are still not valid
+    if not creds or not creds.valid:
+        # In CI/CD or production runners without credentials.json, fail loudly
+        if not os.path.exists(credentials_path):
+            raise GmailAuthExpiredError(
+                "Gmail OAuth token has expired or was revoked and cannot be refreshed. "
+                "The GMAIL_TOKEN_BASE64 secret must be regenerated manually — see SETUP.md for instructions."
+            )
 
-            logger.info("Starting local server OAuth flow for Gmail...")
-            flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
-            creds = flow.run_local_server(port=0)
+        logger.info("Starting local server OAuth flow for Gmail...")
+        flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
+        creds = flow.run_local_server(port=0)
 
-        # Save credentials for the next run
+        # Save credentials for future runs
         with open(token_path, "w", encoding="utf-8") as token_file:
             token_file.write(creds.to_json())
         logger.info("Cached OAuth token saved to: %s", token_path)

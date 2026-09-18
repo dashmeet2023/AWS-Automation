@@ -39,7 +39,7 @@ load_dotenv()
 from filters import ACTIONABLE_KEYWORDS, is_actionable_challenge
 from gemini_extract import extract_challenge_details
 from gemini_plan import generate_implementation_plan
-from gmail_sender import send_challenge_email
+from gmail_sender import GmailAuthExpiredError, authenticate_gmail, send_challenge_email
 from scraper import scrape_challenge_detail, scrape_challenge_listing
 from tracker import filter_new_challenges, load_seen_challenges, save_seen_challenge
 
@@ -110,6 +110,29 @@ def run_pipeline() -> int:
             "NOTIFICATION_EMAIL is not configured in environment or CLI. "
             "Emails will be skipped unless --email or NOTIFICATION_EMAIL is provided."
         )
+
+    # -----------------------------------------------------------------------
+    # PRE-FLIGHT CHECK: Validate Gmail API authentication upfront
+    # -----------------------------------------------------------------------
+    if not args.no_email and recipient_email:
+        print("[PRE-FLIGHT] Validating Gmail API authentication...")
+        try:
+            authenticate_gmail()
+            print("             [Gmail authentication verified successfully]")
+            print()
+        except GmailAuthExpiredError as e:
+            logger.critical("FATAL: %s", e)
+            print("\n" + "!" * 70)
+            print("  CRITICAL ERROR: Gmail authentication failed pre-flight check!")
+            print(f"  {e}")
+            print("!" * 70 + "\n")
+            return 1
+        except Exception as e:
+            logger.critical("FATAL: Unexpected Gmail authentication failure: %s", e)
+            print("\n" + "!" * 70)
+            print(f"  CRITICAL ERROR: Gmail authentication failed pre-flight check: {e}")
+            print("!" * 70 + "\n")
+            return 1
 
     # -----------------------------------------------------------------------
     # STAGE 1: Scrape listing pages
@@ -244,6 +267,11 @@ def run_pipeline() -> int:
                 )
                 print(f"    [Email delivered! Message ID: {msg_resp.get('id')}]")
                 email_ok = True
+            except GmailAuthExpiredError as e:
+                logger.critical("FATAL AUTH ERROR: %s", e)
+                print(f"\n    [CRITICAL AUTH FAILURE] {e}")
+                print("    Aborting pipeline immediately to prevent burning API calls on undeliverable challenges.\n")
+                return 1
             except Exception as e:
                 logger.error("Failed to send email alert for %s: %s", ch_title, e)
                 email_ok = False
