@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+from datetime import datetime
 from typing import Any, Optional
 
 from dotenv import load_dotenv
@@ -31,6 +32,8 @@ DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # Prompt Template
 # ---------------------------------------------------------------------------
 CHALLENGE_PLAN_PROMPT_TEMPLATE = """You are an experienced cloud architect and developer advocate creating a pragmatic, highly actionable implementation plan for a developer participating in an AWS challenge or hackathon.
+
+Today's date is {current_date}.
 
 CHALLENGE METADATA:
 Title: {challenge_title}
@@ -58,6 +61,8 @@ PLANNING INSTRUCTIONS & STAKES AWARENESS:
      * If 'judging_criteria' is present (e.g. competitive hackathon with formal scoring and large prizes), align tips directly to winning dimensions (innovation, storytelling, live architecture, demonstrable impact).
 5. 'common_pitfalls':
    - Array of 1 to 3 likely mistakes or stumbling blocks to avoid (e.g., IAM permission errors, missed tags, failing the ship gate, unverified public endpoints).
+6. 'date_consistency':
+   - Today's date is {current_date}. If you reference dates in your plan (e.g. deadlines in pitfalls or steps), use the correct current or upcoming year. NEVER output a past year like 2021.
 
 Return ONLY valid JSON matching this exact structure:
 {{
@@ -105,6 +110,7 @@ def _clean_json_text(text: str) -> str:
 def generate_implementation_plan(
     challenge_json: dict[str, Any],
     model: str = DEFAULT_MODEL,
+    current_dt: Optional[datetime] = None,
 ) -> Optional[dict[str, Any]]:
     """
     Generate a tailored implementation plan from structured challenge JSON.
@@ -112,6 +118,7 @@ def generate_implementation_plan(
     Args:
         challenge_json: Dictionary of structured challenge metadata from Part 3.
         model: Gemini model identifier.
+        current_dt: Optional datetime override for testing.
 
     Returns:
         Dictionary containing approach_summary, step_by_step_plan,
@@ -127,6 +134,9 @@ def generate_implementation_plan(
         logger.error("%s", e)
         return None
 
+    now = current_dt or datetime.now()
+    current_date_str = now.strftime("%B %d, %Y")
+
     # Format prompt safely with defaults
     prompt = CHALLENGE_PLAN_PROMPT_TEMPLATE.format(
         challenge_title=challenge_json.get("challenge_title", "Unknown Challenge"),
@@ -137,6 +147,7 @@ def generate_implementation_plan(
         technical_requirements=json.dumps(challenge_json.get("technical_requirements", [])),
         judging_criteria=json.dumps(challenge_json.get("judging_criteria", [])),
         difficulty_estimate=challenge_json.get("difficulty_estimate", "intermediate"),
+        current_date=current_date_str,
     )
 
     config = types.GenerateContentConfig(
