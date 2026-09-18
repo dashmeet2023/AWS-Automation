@@ -416,3 +416,46 @@ def send_challenge_email(
     except HttpError as error:
         logger.error("Failed to send email via Gmail API: %s", error)
         raise
+
+
+def send_simple_email(
+    to_email: str,
+    subject: str,
+    body_text: str,
+    service: Optional[Any] = None,
+) -> dict[str, Any]:
+    """
+    Send a simple plain-text notification email via the Gmail API.
+
+    Args:
+        to_email: Recipient email address.
+        subject: Email subject line.
+        body_text: Plain-text body content.
+        service: Optional authenticated Gmail API resource.
+
+    Returns:
+        Gmail API response dictionary.
+    """
+    if not service:
+        service = authenticate_gmail()
+
+    message = MIMEText(body_text, "plain", "utf-8")
+    message["to"] = to_email
+    message["subject"] = subject
+
+    raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode("utf-8")
+
+    try:
+        logger.info("Sending notification email to %s via Gmail API...", to_email)
+        sent_message = (
+            service.users()
+            .messages()
+            .send(userId="me", body={"raw": raw_message})
+            .execute()
+        )
+        logger.info("Notification email sent successfully! Message ID: %s", sent_message.get("id"))
+        return sent_message
+    except HttpError as error:
+        logger.error("Failed to send notification email via Gmail API: %s", error)
+        raise
+

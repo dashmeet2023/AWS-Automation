@@ -12,7 +12,7 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from filters import is_actionable_challenge
 
@@ -21,9 +21,12 @@ logger = logging.getLogger("aws_scraper")
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-# Path to the persistent state file
+# Path to persistent state files
 SEEN_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "seen_challenges.json"
+)
+HEALTH_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "health.json"
 )
 
 
@@ -116,6 +119,38 @@ def save_seen_challenge(
         json.dump(records, f, indent=2, ensure_ascii=False)
 
     logger.info("Saved new challenge: %s (%s)", title, challenge_id)
+
+
+# ---------------------------------------------------------------------------
+# Health state tracking
+# ---------------------------------------------------------------------------
+def load_health_state(filepath: Optional[str] = None) -> dict[str, Any]:
+    """
+    Load health state tracking consecutive zero scrapes and last success timestamp.
+    Defaults to {"consecutive_zero_scrapes": 0, "last_success": None} if missing or invalid.
+    """
+    path = filepath or HEALTH_FILE
+    if not os.path.exists(path):
+        return {"consecutive_zero_scrapes": 0, "last_success": None}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict):
+                return {
+                    "consecutive_zero_scrapes": int(data.get("consecutive_zero_scrapes", 0)),
+                    "last_success": data.get("last_success"),
+                }
+    except (json.JSONDecodeError, IOError) as e:
+        logger.warning("Failed to parse health file %s: %s. Returning default.", path, e)
+    return {"consecutive_zero_scrapes": 0, "last_success": None}
+
+
+def save_health_state(state: dict[str, Any], filepath: Optional[str] = None) -> None:
+    """Save health state to JSON file."""
+    path = filepath or HEALTH_FILE
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2, ensure_ascii=False)
+    logger.info("Saved health state to %s: %s", path, state)
 
 
 # ---------------------------------------------------------------------------

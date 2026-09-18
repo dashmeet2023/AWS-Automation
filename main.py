@@ -39,9 +39,20 @@ load_dotenv()
 from filters import ACTIONABLE_KEYWORDS, is_actionable_challenge
 from gemini_extract import extract_challenge_details
 from gemini_plan import generate_implementation_plan
-from gmail_sender import GmailAuthExpiredError, authenticate_gmail, send_challenge_email
+from gmail_sender import (
+    GmailAuthExpiredError,
+    authenticate_gmail,
+    send_challenge_email,
+    send_simple_email,
+)
 from scraper import scrape_challenge_detail, scrape_challenge_listing
-from tracker import filter_new_challenges, load_seen_challenges, save_seen_challenge
+from tracker import (
+    filter_new_challenges,
+    load_health_state,
+    load_seen_challenges,
+    save_health_state,
+    save_seen_challenge,
+)
 
 # Logging setup
 logging.basicConfig(
@@ -87,10 +98,8 @@ def run_pipeline() -> int:
     args = parser.parse_args()
 
     # Force UTF-8 on Windows
-    if sys.platform == "win32":
-        sys.stdout = io.TextIOWrapper(
-            sys.stdout.buffer, encoding="utf-8", errors="replace"
-        )
+    if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     print("=" * 65)
     print("  AWS BUILDER CHALLENGE AUTOMATION PIPELINE")
@@ -147,8 +156,43 @@ def run_pipeline() -> int:
 
     if not all_items:
         logger.warning("No items scraped from listing pages. Check network/layout.")
-        # We don't fail CI if the page temporarily has 0 items, but log prominently.
+        health = load_health_state()
+        consecutive = health.get("consecutive_zero_scrapes", 0) + 1
+        health["consecutive_zero_scrapes"] = consecutive
+        if not args.dry_run:
+            save_health_state(health)
+        print(f"      [HEALTH] Consecutive zero scrapes: {consecutive}")
+
+        if consecutive >= 2:
+            warning_msg = (
+                "AWS Builder Challenge scraper has returned 0 items for 2+ consecutive runs "
+                "— the site may have changed layout. Check the scraper."
+            )
+            print("      [HEALTH WARNING] Threshold reached (>=2). Dispatching alert email...")
+            if not args.no_email and recipient_email:
+                try:
+                    send_simple_email(
+                        to_email=recipient_email,
+                        subject="AWS Alert: Scraper returned 0 items for 2+ consecutive runs",
+                        body_text=warning_msg,
+                    )
+                    print("      [HEALTH WARNING] Warning email sent successfully.")
+                except Exception as e:
+                    logger.error("Failed to send scraper health warning email: %s", e)
+            elif args.no_email:
+                print("      [HEALTH WARNING] --no-email active; skipped sending warning email.")
+            else:
+                print("      [HEALTH WARNING] No recipient email configured; skipped sending warning email.")
+
         return 0
+
+    # Successful scrape (items > 0): reset consecutive count and update last_success
+    health = load_health_state()
+    health["consecutive_zero_scrapes"] = 0
+    health["last_success"] = datetime.now(timezone.utc).isoformat()
+    if not args.dry_run:
+        save_health_state(health)
+    print(f"      [HEALTH] Reset consecutive_zero_scrapes to 0 (last_success: {health['last_success']})")
 
     print()
 
