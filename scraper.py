@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import sys
+from datetime import datetime, timezone
 from typing import Optional
 
 from playwright.sync_api import (
@@ -137,6 +138,19 @@ def _save_debug_screenshot(page: Page, name: str) -> None:
         logger.info("Debug screenshot saved: %s", path)
     except Exception as e:
         logger.debug("Could not save debug screenshot: %s", e)
+
+
+def _save_debug_html(page: Page, name: str) -> None:
+    """Save the full rendered page HTML for debugging DOM structure."""
+    try:
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        path = os.path.join(DEBUG_DIR, f"{name}.html")
+        html_content = page.content()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(html_content)
+        logger.info("Debug HTML saved: %s (%d bytes)", path, len(html_content))
+    except Exception as e:
+        logger.debug("Could not save debug HTML: %s", e)
 
 
 # ---------------------------------------------------------------------------
@@ -367,10 +381,38 @@ def scrape_challenge_listing(
         page.set_default_timeout(WAIT_TIMEOUT_MS)
         page.set_default_navigation_timeout(NAVIGATION_TIMEOUT_MS)
 
+        # Capture browser console messages for CI logs
+        console_errors: list[str] = []
+
+        def _on_console(msg):
+            level = msg.type  # "log", "warning", "error", etc.
+            if level == "error":
+                text = msg.text
+                console_errors.append(text)
+                logger.error("[BROWSER CONSOLE ERROR] %s", text)
+            elif level == "warning":
+                logger.warning("[BROWSER CONSOLE WARN] %s", msg.text)
+
+        page.on("console", _on_console)
+
         for listing_url in LISTING_PAGES:
             try:
                 logger.info("Navigating to %s", listing_url)
-                page.goto(listing_url, wait_until="networkidle")
+                response = page.goto(listing_url, wait_until="networkidle")
+
+                # Log HTTP response status
+                if response:
+                    status = response.status
+                    logger.info(
+                        "HTTP response status for %s: %d", listing_url, status
+                    )
+                    if status != 200:
+                        logger.error(
+                            "Non-200 status (%d) from %s — page may be blocked or down.",
+                            status, listing_url,
+                        )
+                else:
+                    logger.warning("No HTTP response received for %s", listing_url)
 
                 # Wait for React to render content
                 logger.info("Waiting for content to render...")
@@ -395,6 +437,15 @@ def scrape_challenge_listing(
                 # Extract content items
                 page_items = _extract_content_from_page(page, listing_url)
 
+                # If this page yielded 0 items, dump the full HTML for diagnosis
+                if not page_items:
+                    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                    _save_debug_html(page, f"failed_scrape_{slug}_{ts}")
+                    logger.warning(
+                        "0 items extracted from %s — HTML dump saved for diagnosis.",
+                        listing_url,
+                    )
+
                 # De-dup across pages
                 for item in page_items:
                     if item["url"] not in seen_urls:
@@ -410,6 +461,14 @@ def scrape_challenge_listing(
                 logger.error("Timeout on %s. Skipping.", listing_url)
             except Exception as e:
                 logger.error("Error on %s: %s. Skipping.", listing_url, e)
+
+        # Log summary of console errors
+        if console_errors:
+            logger.warning(
+                "Browser emitted %d console error(s) during scraping. "
+                "Review messages above for potential JS or API failures.",
+                len(console_errors),
+            )
 
         page.close()
 
