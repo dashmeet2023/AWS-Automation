@@ -58,12 +58,14 @@ jobs:
       - name: Run Autonomous Badge & Streak Completer
         env:
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          BUILDER_SESSION_BASE64: ${{ secrets.BUILDER_SESSION_BASE64 }}
           PYTHONUNBUFFERED: "1"
         run: python auto_badge_completer.py
 
       - name: Run Daily Profile & Badge Digest Tracker
         env:
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          BUILDER_SESSION_BASE64: ${{ secrets.BUILDER_SESSION_BASE64 }}
           PYTHONUNBUFFERED: "1"
         run: python profile_tracker.py
 

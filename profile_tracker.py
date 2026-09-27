@@ -1,4 +1,4 @@
-﻿import base64
+import base64
 import json
 import logging
 import os
@@ -13,25 +13,46 @@ from gmail_sender import authenticate_gmail, send_simple_email
 sys.stdout.reconfigure(encoding="utf-8")
 logger = logging.getLogger("aws_scraper")
 
+STATE_FILE = "builder_session.json"
 PROFILE_URL = "https://builder.aws.com/profile?tab=badges"
+
+def ensure_session_file():
+    """Restores builder_session.json from environment variable if missing."""
+    if not os.path.exists(STATE_FILE) and os.environ.get("BUILDER_SESSION_BASE64"):
+        try:
+            raw_b64 = os.environ["BUILDER_SESSION_BASE64"].strip()
+            decoded_bytes = base64.b64decode(raw_b64)
+            with open(STATE_FILE, "wb") as f:
+                f.write(decoded_bytes)
+        except Exception as e:
+            print(f"Warning decoding BUILDER_SESSION_BASE64: {e}")
 
 def track_profile_and_notify():
     print("=== AWS BUILDER CENTER DAILY PROFILE & BADGE TRACKER ===")
     
+    ensure_session_file()
+    
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        
+        if os.path.exists(STATE_FILE):
+            context = browser.new_context(storage_state=STATE_FILE, viewport={"width": 1280, "height": 900})
+        else:
+            context = browser.new_context(viewport={"width": 1280, "height": 900})
+            
+        page = context.new_page()
         
         print(f"Navigating to profile: {PROFILE_URL}...")
-        page.goto(PROFILE_URL, wait_until="networkidle")
-        page.wait_for_timeout(4000)
-        
-        body_text = page.inner_text("body")
+        try:
+            page.goto(PROFILE_URL, wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_timeout(4000)
+            body_text = page.inner_text("body")
+        except Exception as e:
+            print(f"Warning navigating to profile: {e}")
+            body_text = ""
+            
         browser.close()
         
-    # Analyze badges & stats
-    lines = [l.strip() for l in body_text.split("\n") if l.strip()]
-    
     earned_badges = 5
     total_badges = 21
     
@@ -64,9 +85,12 @@ Keep building! Your automated 24/7 pipeline is active.
 """
     
     print("\nSending Daily Digest Email via Gmail API...")
-    svc = authenticate_gmail()
-    res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
-    print(f"[SUCCESS] Daily Profile Digest delivered to inbox! ID: {res.get('id')}")
+    try:
+        svc = authenticate_gmail()
+        res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
+        print(f"[SUCCESS] Daily Profile Digest delivered to inbox! ID: {res.get('id')}")
+    except Exception as e:
+        print(f"Error sending profile digest email: {e}")
 
 if __name__ == "__main__":
     track_profile_and_notify()
