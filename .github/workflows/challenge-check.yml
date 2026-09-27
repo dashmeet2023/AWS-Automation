@@ -42,13 +42,13 @@ jobs:
         env:
           GMAIL_TOKEN_BASE64: ${{ secrets.GMAIL_TOKEN_BASE64 }}
         run: |
-          python -c "import os, base64; open('token.json', 'wb').write(base64.b64decode(os.environ['GMAIL_TOKEN_BASE64']))"
+          python -c "import os, base64; b64 = os.environ.get('GMAIL_TOKEN_BASE64', '').strip(); open('token.json', 'wb').write(base64.b64decode(b64)) if b64 else print('WARNING: GMAIL_TOKEN_BASE64 empty')"
 
       - name: Restore Builder Session Cookie
         env:
           BUILDER_SESSION_BASE64: ${{ secrets.BUILDER_SESSION_BASE64 }}
         run: |
-          python -c "import os, base64; secret = os.environ.get('BUILDER_SESSION_BASE64', ''); open('builder_session.json', 'wb').write(base64.b64decode(secret)) if secret else None"
+          python -c "import os, base64; b64 = os.environ.get('BUILDER_SESSION_BASE64', '').strip(); open('builder_session.json', 'wb').write(base64.b64decode(b64)) if b64 else print('WARNING: BUILDER_SESSION_BASE64 empty')"
 
       - name: Run Challenge Automation Pipeline
         env:
