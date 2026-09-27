@@ -6,6 +6,8 @@ on:
     - cron: '0 18 * * 5'
     # Runs every Saturday at 06:00 UTC (checks for Saturday challenges/updates)
     - cron: '0 6 * * 6'
+    # Runs daily at 09:00 UTC (2:30 PM IST — Daily Profile & Badge Digest Tracker)
+    - cron: '0 9 * * *'
   workflow_dispatch:
     # Allows manual trigger at any time from GitHub Actions UI
 
@@ -46,6 +48,12 @@ jobs:
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           PYTHONUNBUFFERED: "1"
         run: python main.py
+
+      - name: Run Daily Profile & Badge Digest Tracker
+        env:
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          PYTHONUNBUFFERED: "1"
+        run: python profile_tracker.py
 
       - name: Upload Debug Artifacts
         if: always()
