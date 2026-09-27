@@ -398,7 +398,7 @@ def scrape_challenge_listing(
         for listing_url in LISTING_PAGES:
             try:
                 logger.info("Navigating to %s", listing_url)
-                response = page.goto(listing_url, wait_until="networkidle")
+                response = page.goto(listing_url, wait_until="domcontentloaded")
 
                 # Log HTTP response status
                 if response:
@@ -529,7 +529,7 @@ def scrape_challenge_detail(
         page.set_default_navigation_timeout(NAVIGATION_TIMEOUT_MS)
 
         logger.info("Fetching detail: %s", url)
-        page.goto(url, wait_until="networkidle")
+        page.goto(url, wait_until="domcontentloaded")
 
         # Try progressively broader content selectors
         content_selectors = [
