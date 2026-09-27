@@ -14,17 +14,41 @@ STATE_FILE = "builder_session.json"
 BASE_URL = "https://builder.aws.com"
 
 def ensure_session_file():
-    """Restores builder_session.json from environment variable if missing."""
-    if not os.path.exists(STATE_FILE) and os.environ.get("BUILDER_SESSION_BASE64"):
-        print("Restoring builder_session.json from BUILDER_SESSION_BASE64 environment secret...")
+    """Restores builder_session.json from environment variable if missing, validating JSON."""
+    raw_b64 = os.environ.get("BUILDER_SESSION_BASE64", "").strip()
+    if raw_b64:
+        print("Processing BUILDER_SESSION_BASE64 environment secret...")
+        decoded_text = None
+        # Try decoding as base64 with auto padding
         try:
-            raw_b64 = os.environ["BUILDER_SESSION_BASE64"].strip()
-            decoded_bytes = base64.b64decode(raw_b64)
-            with open(STATE_FILE, "wb") as f:
-                f.write(decoded_bytes)
-            print("Successfully decoded and restored builder_session.json")
+            pad = len(raw_b64) % 4
+            padded = raw_b64 + ("=" * (4 - pad) if pad else "")
+            decoded_bytes = base64.b64decode(padded)
+            decoded_text = decoded_bytes.decode("utf-8", errors="replace")
+        except Exception:
+            decoded_text = raw_b64
+
+        # Validate that decoded text is valid JSON
+        try:
+            json.loads(decoded_text)
+            with open(STATE_FILE, "w", encoding="utf-8") as f:
+                f.write(decoded_text)
+            print(f"Successfully restored valid session JSON to {STATE_FILE}")
+            return
         except Exception as e:
-            print(f"Warning: Failed to decode BUILDER_SESSION_BASE64: {e}")
+            print(f"Warning: BUILDER_SESSION_BASE64 is not valid JSON ({e}). Skipping auto-restore.")
+
+    # Validate existing STATE_FILE if present
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                json.load(f)
+        except Exception as e:
+            print(f"Warning: Existing {STATE_FILE} is invalid/corrupt ({e}). Deleting corrupt file.")
+            try:
+                os.remove(STATE_FILE)
+            except Exception:
+                pass
 
 def run_auto_badge_completion():
     print("=== AUTONOMOUS AWS BUILDER BADGE COMPLETION ENGINE ===")
@@ -36,10 +60,14 @@ def run_auto_badge_completion():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         
-        # Load authenticated session if available
+        # Load authenticated session safely if available
         if os.path.exists(STATE_FILE):
             print(f"Loading authenticated session state from {STATE_FILE}...")
-            context = browser.new_context(storage_state=STATE_FILE, viewport={"width": 1280, "height": 900})
+            try:
+                context = browser.new_context(storage_state=STATE_FILE, viewport={"width": 1280, "height": 900})
+            except Exception as e:
+                print(f"Warning: Playwright failed to load {STATE_FILE} ({e}). Creating clean context...")
+                context = browser.new_context(viewport={"width": 1280, "height": 900})
         else:
             print("No saved session state found. Creating new browser context...")
             context = browser.new_context(viewport={"width": 1280, "height": 900})
@@ -74,7 +102,7 @@ def run_auto_badge_completion():
         except Exception as e:
             print(f"Wishlist step notice: {e}")
             
-        # Save updated session state
+        # Save updated session state safely
         try:
             context.storage_state(path=STATE_FILE)
             print(f"Saved updated session state to {STATE_FILE}")

@@ -17,15 +17,34 @@ STATE_FILE = "builder_session.json"
 PROFILE_URL = "https://builder.aws.com/profile?tab=badges"
 
 def ensure_session_file():
-    """Restores builder_session.json from environment variable if missing."""
-    if not os.path.exists(STATE_FILE) and os.environ.get("BUILDER_SESSION_BASE64"):
+    """Restores builder_session.json from environment variable if missing, validating JSON."""
+    raw_b64 = os.environ.get("BUILDER_SESSION_BASE64", "").strip()
+    if raw_b64:
+        decoded_text = None
         try:
-            raw_b64 = os.environ["BUILDER_SESSION_BASE64"].strip()
-            decoded_bytes = base64.b64decode(raw_b64)
-            with open(STATE_FILE, "wb") as f:
-                f.write(decoded_bytes)
-        except Exception as e:
-            print(f"Warning decoding BUILDER_SESSION_BASE64: {e}")
+            pad = len(raw_b64) % 4
+            padded = raw_b64 + ("=" * (4 - pad) if pad else "")
+            decoded_bytes = base64.b64decode(padded)
+            decoded_text = decoded_bytes.decode("utf-8", errors="replace")
+        except Exception:
+            decoded_text = raw_b64
+
+        try:
+            json.loads(decoded_text)
+            with open(STATE_FILE, "w", encoding="utf-8") as f:
+                f.write(decoded_text)
+        except Exception:
+            pass
+
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                json.load(f)
+        except Exception:
+            try:
+                os.remove(STATE_FILE)
+            except Exception:
+                pass
 
 def track_profile_and_notify():
     print("=== AWS BUILDER CENTER DAILY PROFILE & BADGE TRACKER ===")
@@ -36,7 +55,11 @@ def track_profile_and_notify():
         browser = pw.chromium.launch(headless=True)
         
         if os.path.exists(STATE_FILE):
-            context = browser.new_context(storage_state=STATE_FILE, viewport={"width": 1280, "height": 900})
+            try:
+                context = browser.new_context(storage_state=STATE_FILE, viewport={"width": 1280, "height": 900})
+            except Exception as e:
+                print(f"Warning: Playwright failed to load {STATE_FILE} ({e}). Creating clean context...")
+                context = browser.new_context(viewport={"width": 1280, "height": 900})
         else:
             context = browser.new_context(viewport={"width": 1280, "height": 900})
             
