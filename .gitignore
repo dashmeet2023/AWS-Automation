@@ -6,3 +6,4 @@ debug/
 credentials.json
 token.json
 client_secret*.json
+builder_session.json

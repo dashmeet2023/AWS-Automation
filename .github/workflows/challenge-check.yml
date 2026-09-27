@@ -42,12 +42,24 @@ jobs:
         run: |
           echo "${{ secrets.GMAIL_TOKEN_BASE64 }}" | base64 --decode > token.json
 
+      - name: Restore Builder Session Cookie
+        run: |
+          if [ -n "${{ secrets.BUILDER_SESSION_BASE64 }}" ]; then
+            echo "${{ secrets.BUILDER_SESSION_BASE64 }}" | base64 --decode > builder_session.json
+          fi
+
       - name: Run Challenge Automation Pipeline
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           PYTHONUNBUFFERED: "1"
         run: python main.py
+
+      - name: Run Autonomous Badge & Streak Completer
+        env:
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          PYTHONUNBUFFERED: "1"
+        run: python auto_badge_completer.py
 
       - name: Run Daily Profile & Badge Digest Tracker
         env:
