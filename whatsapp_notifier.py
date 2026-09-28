@@ -15,24 +15,27 @@ from typing import Any, Optional, Dict
 sys.stdout.reconfigure(encoding="utf-8")
 logger = logging.getLogger("aws_scraper")
 
-# Meta WhatsApp Cloud API credentials (loaded from env)
-WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
-WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
-WHATSAPP_RECIPIENT_NUMBER = os.getenv("WHATSAPP_RECIPIENT_NUMBER", "")
-
-GRAPH_API_URL = f"https://graph.facebook.com/v20.0/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+def clean_value(val: Optional[str]) -> str:
+    if not val:
+        return ""
+    return str(val).strip(' "\'\r\n\t')
 
 def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
     """
     Send a plain text or formatted Markdown message to a WhatsApp number.
     """
-    token = os.getenv("WHATSAPP_TOKEN", WHATSAPP_TOKEN)
-    phone_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID", WHATSAPP_PHONE_NUMBER_ID)
-    target_number = to_number or os.getenv("WHATSAPP_RECIPIENT_NUMBER", WHATSAPP_RECIPIENT_NUMBER)
+    token = clean_value(os.getenv("WHATSAPP_TOKEN"))
+    phone_id = clean_value(os.getenv("WHATSAPP_PHONE_NUMBER_ID"))
+    target_number = clean_value(to_number) or clean_value(os.getenv("WHATSAPP_RECIPIENT_NUMBER"))
+
+    print(f"[WHATSAPP DISPATCH] Preparing message to: '{target_number}' (Phone ID: '{phone_id}')")
 
     if not token or not phone_id or not target_number:
-        logger.warning("WhatsApp API credentials missing. Skipping WhatsApp dispatch.")
-        return {"error": "Missing WhatsApp credentials"}
+        msg = f"WhatsApp API credentials missing (token: {bool(token)}, phone_id: {bool(phone_id)}, target: {bool(target_number)}). Skipping WhatsApp dispatch."
+        print(f"[WHATSAPP NOTICE] {msg}")
+        return {"error": msg}
+
+    clean_number = target_number.replace("+", "").replace(" ", "").replace("-", "").strip()
 
     url = f"https://graph.facebook.com/v20.0/{phone_id}/messages"
     headers = {
@@ -42,7 +45,7 @@ def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
     payload = {
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
-        "to": target_number.replace("+", "").replace(" ", "").replace("-", ""),
+        "to": clean_number,
         "type": "text",
         "text": {
             "preview_url": True,
@@ -51,27 +54,28 @@ def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
     }
 
     try:
-        response = requests.post(url, headers=headers, json=payload, timeout=15)
+        response = requests.post(url, headers=headers, json=payload, timeout=20)
         res_data = response.json()
+        print(f"[WHATSAPP RESPONSE] HTTP {response.status_code}: {json.dumps(res_data)}")
         if response.status_code in (200, 201):
-            logger.info("Successfully sent WhatsApp message to %s (ID: %s)", target_number, res_data.get("messages", [{}])[0].get("id"))
+            msg_id = res_data.get("messages", [{}])[0].get("id")
+            print(f"[WHATSAPP SUCCESS] Delivered to {clean_number}! Message ID: {msg_id}")
         else:
-            logger.error("Failed to send WhatsApp message: %s", res_data)
+            print(f"[WHATSAPP ERROR] Meta API Error: {res_data}")
         return res_data
     except Exception as e:
-        logger.error("Error sending WhatsApp message: %s", e)
+        print(f"[WHATSAPP EXCEPTION] Error calling Meta API: {e}")
         return {"error": str(e)}
 
 def download_whatsapp_media(media_id: str, save_path: str) -> bool:
     """
     Download a PDF file or media document sent by the user on WhatsApp.
     """
-    token = os.getenv("WHATSAPP_TOKEN", WHATSAPP_TOKEN)
+    token = clean_value(os.getenv("WHATSAPP_TOKEN"))
     if not token or not media_id:
         return False
 
     try:
-        # Step 1: Retrieve media URL
         meta_url = f"https://graph.facebook.com/v20.0/{media_id}"
         headers = {"Authorization": f"Bearer {token}"}
         res = requests.get(meta_url, headers=headers, timeout=10)
@@ -81,7 +85,6 @@ def download_whatsapp_media(media_id: str, save_path: str) -> bool:
             logger.error("Could not retrieve media URL from Meta API: %s", res.json())
             return False
 
-        # Step 2: Download binary content
         media_res = requests.get(media_url, headers=headers, timeout=30)
         if media_res.status_code == 200:
             with open(save_path, "wb") as f:
@@ -97,9 +100,12 @@ def download_whatsapp_media(media_id: str, save_path: str) -> bool:
 
 if __name__ == "__main__":
     print("Testing WhatsApp Notifier module...")
-    if WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_RECIPIENT_NUMBER:
+    token = clean_value(os.getenv("WHATSAPP_TOKEN"))
+    phone_id = clean_value(os.getenv("WHATSAPP_PHONE_NUMBER_ID"))
+    target = clean_value(os.getenv("WHATSAPP_RECIPIENT_NUMBER"))
+    if token and phone_id and target:
         test_msg = "🤖 *AWS Builder AI Assistant Connection Test*\n\nYour Meta WhatsApp Cloud API setup is working perfectly! 🚀"
-        res = send_whatsapp_text(WHATSAPP_RECIPIENT_NUMBER, test_msg)
+        res = send_whatsapp_text(target, test_msg)
         print("Response:", json.dumps(res, indent=2))
     else:
         print("Set WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, and WHATSAPP_RECIPIENT_NUMBER in .env to test.")
