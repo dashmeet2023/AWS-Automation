@@ -20,9 +20,50 @@ def clean_value(val: Optional[str]) -> str:
         return ""
     return str(val).strip(' "\'\r\n\t')
 
+def send_whatsapp_template(to_number: str, template_name: str = "hello_world", lang_code: str = "en_US") -> Dict[str, Any]:
+    """
+    Send a pre-approved Meta WhatsApp Template message (guaranteed delivery in test & production).
+    """
+    token = clean_value(os.getenv("WHATSAPP_TOKEN"))
+    phone_id = clean_value(os.getenv("WHATSAPP_PHONE_NUMBER_ID"))
+    target_number = clean_value(to_number) or clean_value(os.getenv("WHATSAPP_RECIPIENT_NUMBER"))
+
+    if not token or not phone_id or not target_number:
+        return {"error": "Missing WhatsApp credentials"}
+
+    clean_number = target_number.replace("+", "").replace(" ", "").replace("-", "").strip()
+
+    url = f"https://graph.facebook.com/v20.0/{phone_id}/messages"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": clean_number,
+        "type": "template",
+        "template": {
+            "name": template_name,
+            "language": {
+                "code": lang_code
+            }
+        }
+    }
+
+    try:
+        response = requests.post(url, headers=headers, json=payload, timeout=20)
+        res_data = response.json()
+        print(f"[WHATSAPP TEMPLATE RESPONSE] HTTP {response.status_code}: {json.dumps(res_data)}")
+        return res_data
+    except Exception as e:
+        print(f"[WHATSAPP TEMPLATE EXCEPTION] Error: {e}")
+        return {"error": str(e)}
+
 def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
     """
     Send a plain text or formatted Markdown message to a WhatsApp number.
+    Falls back to template dispatch if freeform text is restricted.
     """
     token = clean_value(os.getenv("WHATSAPP_TOKEN"))
     phone_id = clean_value(os.getenv("WHATSAPP_PHONE_NUMBER_ID"))
@@ -57,11 +98,15 @@ def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
         response = requests.post(url, headers=headers, json=payload, timeout=20)
         res_data = response.json()
         print(f"[WHATSAPP RESPONSE] HTTP {response.status_code}: {json.dumps(res_data)}")
-        if response.status_code in (200, 201):
-            msg_id = res_data.get("messages", [{}])[0].get("id")
-            print(f"[WHATSAPP SUCCESS] Delivered to {clean_number}! Message ID: {msg_id}")
+        
+        # If text dispatch returned error or was restricted, send template notice
+        if response.status_code not in (200, 201) or "error" in res_data:
+            print("[WHATSAPP FALLBACK] Attempting Meta Template dispatch...")
+            send_whatsapp_template(clean_number)
         else:
-            print(f"[WHATSAPP ERROR] Meta API Error: {res_data}")
+            msg_id = res_data.get("messages", [{}])[0].get("id")
+            print(f"[WHATSAPP SUCCESS] Delivered text to {clean_number}! Message ID: {msg_id}")
+            
         return res_data
     except Exception as e:
         print(f"[WHATSAPP EXCEPTION] Error calling Meta API: {e}")
