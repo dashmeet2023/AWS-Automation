@@ -13,3 +13,7 @@ google-auth-oauthlib>=1.2.0
 
 # Environment management (.env)
 python-dotenv>=1.0.0
+
+# PDF extraction
+pypdf>=4.0.0
+
