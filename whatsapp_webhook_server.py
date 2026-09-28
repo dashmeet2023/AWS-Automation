@@ -122,32 +122,68 @@ def receive_message():
                         t = threading.Thread(target=async_process_pdf, args=(sender, media_id, filename))
                         t.start()
 
-                    # 2. Handle Text Messages (YES / NO / STATUS / HELP)
+                    # 2. Handle Interactive Button Click Events
+                    elif msg_type == "interactive":
+                        interactive_obj = msg.get("interactive", {})
+                        reply_obj = interactive_obj.get("button_reply", {})
+                        btn_id = reply_obj.get("id", "")
+                        btn_title = reply_obj.get("title", "")
+
+                        logger.info("Interactive Button Clicked: id='%s', title='%s'", btn_id, btn_title)
+
+                        if btn_id == "btn_enable_email" or "ENABLE" in btn_title.upper():
+                            set_email_notifications(True)
+                            confirm_msg = "✅ *Email Notifications Enabled!*\n\nYour Gmail inbox will receive daily status digests and challenge updates."
+                            buttons = [
+                                {"id": "btn_disable_email", "title": "🔕 Disable Emails"},
+                                {"id": "btn_upload_pdf", "title": "📄 Upload PDF"},
+                                {"id": "btn_check_status", "title": "📊 Check Status"}
+                            ]
+                            send_whatsapp_interactive_buttons(sender, confirm_msg, buttons)
+
+                        elif btn_id == "btn_disable_email" or "DISABLE" in btn_title.upper():
+                            set_email_notifications(False)
+                            confirm_msg = "🔕 *Email Notifications Disabled!*\n\nGmail inbox notifications are stopped.\n\n*Note*: Your 24/7 cloud daily streak completion and WhatsApp reports remain 100% active!"
+                            buttons = [
+                                {"id": "btn_enable_email", "title": "📧 Enable Emails"},
+                                {"id": "btn_upload_pdf", "title": "📄 Upload PDF"},
+                                {"id": "btn_check_status", "title": "📊 Check Status"}
+                            ]
+                            send_whatsapp_interactive_buttons(sender, confirm_msg, buttons)
+
+                        elif btn_id == "btn_upload_pdf" or "UPLOAD" in btn_title.upper() or "PDF" in btn_title.upper():
+                            prompt_msg = "📤 *Ready for PDF Upload!*\n\nPlease attach and send your `.pdf` file in this chat now.\n\nOnce attached, Gemini AI will format it and Playwright will publish it to AWS Builder Center! 🚀"
+                            send_whatsapp_text(sender, prompt_msg)
+
+                        elif btn_id == "btn_check_status" or "STATUS" in btn_title.upper():
+                            current_setting = "ENABLED ✅" if is_email_notification_enabled() else "DISABLED 🔕"
+                            status_msg = f"📊 *AWS Builder Assistant Status*\n\n📧 *Email Digests*: {current_setting}\n⚡ *Visit & Wishlist Streaks*: 100% Active\n🧥 *Jacket Swag Engine*: Live in Cloud"
+                            buttons = [
+                                {"id": "btn_upload_pdf", "title": "📄 Upload PDF"},
+                                {"id": "btn_toggle_email", "title": "📧 Toggle Email"},
+                            ]
+                            send_whatsapp_interactive_buttons(sender, status_msg, buttons)
+
+                    # 3. Handle Fallback Text Messages with Interactive Buttons
                     elif msg_type == "text":
                         body = msg.get("text", {}).get("body", "").strip().upper()
 
-                        if body == "YES":
+                        if body == "YES" or body == "ENABLE":
                             set_email_notifications(True)
-                            send_whatsapp_text(sender, "✅ *Preferences Updated!*\nGmail Email Notifications have been *ENABLED*. You will receive daily digests in your inbox.")
-                        elif body == "NO":
+                            send_whatsapp_text(sender, "✅ *Email Notifications Enabled!*")
+                        elif body == "NO" or body == "DISABLE":
                             set_email_notifications(False)
-                            send_whatsapp_text(sender, "🔕 *Preferences Updated!*\nGmail Email Notifications have been *DISABLED*.\n\n*Note*: Your 24/7 cloud daily streak completion and WhatsApp reports remain 100% active!")
-                        elif body in ("STATUS", "STREAK", "HELP"):
-                            current_setting = "ENABLED ✅" if is_email_notification_enabled() else "DISABLED 🔕"
-                            help_msg = f"""🤖 *AWS Builder Assistant Bot Status*
-
-📊 *Email Notifications*: {current_setting}
-⚡ *Daily Streaks*: ACTIVE (30-Day & 90-Day Visit, Like, Wishlist)
-🧥 *Jacket Swag Radar*: RUNNING (24/7 Cloud Engine)
-
-💬 *Available Commands*:
-• Reply *YES* - Enable Gmail Email Digests
-• Reply *NO* - Silence Gmail Notifications (WhatsApp stays active)
-• *Send any PDF* - Auto-publish to AWS Builder Center!"""
-                            send_whatsapp_text(sender, help_msg)
+                            send_whatsapp_text(sender, "🔕 *Email Notifications Disabled!*")
                         else:
-                            reply_msg = f"🤖 Received: '{msg.get('text', {}).get('body')}'\n\nSend a *.pdf file* to publish an article, or reply *YES*, *NO*, or *STATUS*."
-                            send_whatsapp_text(sender, reply_msg)
+                            current_setting = "ENABLED ✅" if is_email_notification_enabled() else "DISABLED 🔕"
+                            menu_msg = f"🤖 *AWS Builder Assistant Interactive Control*\n\nEmails are currently *{current_setting}*.\nClick a button below to perform an action:"
+                            buttons = [
+                                {"id": "btn_upload_pdf", "title": "📄 Upload PDF"},
+                                {"id": "btn_enable_email", "title": "📧 Enable Emails"},
+                                {"id": "btn_disable_email", "title": "🔕 Disable Emails"}
+                            ]
+                            send_whatsapp_interactive_buttons(sender, menu_msg, buttons)
+
 
     except Exception as e:
         logger.error("Error parsing webhook payload: %s", e)

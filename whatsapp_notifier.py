@@ -117,7 +117,78 @@ def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
         print(f"[WHATSAPP EXCEPTION] Error calling Meta API: {e}")
         return {"error": str(e)}
 
+def send_whatsapp_interactive_buttons(
+    to_number: str,
+    body_text: str,
+    buttons: list,
+    header_text: Optional[str] = "🤖 AWS Builder Assistant",
+    footer_text: Optional[str] = "AWS Builder Center Cloud Automation"
+) -> Dict[str, Any]:
+    """
+    Send an interactive button message to WhatsApp (max 3 buttons).
+    buttons format: [{"id": "btn_yes", "title": "📧 Enable Emails"}, ...]
+    """
+    token = clean_value(os.getenv("WHATSAPP_TOKEN"))
+    phone_id = clean_value(os.getenv("WHATSAPP_PHONE_NUMBER_ID"))
+    target_number = clean_value(to_number) or clean_value(os.getenv("WHATSAPP_RECIPIENT_NUMBER"))
+
+    if not token or not phone_id or not target_number:
+        return {"error": "Missing WhatsApp credentials"}
+
+    clean_number = target_number.replace("+", "").replace(" ", "").replace("-", "").strip()
+
+    formatted_buttons = []
+    for btn in buttons[:3]:  # Meta WhatsApp enforces max 3 buttons
+        formatted_buttons.append({
+            "type": "reply",
+            "reply": {
+                "id": str(btn["id"]),
+                "title": str(btn["title"])[:20]  # Title limit is 20 chars
+            }
+        })
+
+    interactive_obj = {
+        "type": "button",
+        "body": {"text": body_text},
+        "action": {"buttons": formatted_buttons}
+    }
+
+    if header_text:
+        interactive_obj["header"] = {"type": "text", "text": header_text}
+    if footer_text:
+        interactive_obj["footer"] = {"text": footer_text}
+
+    url = f"https://graph.facebook.com/v20.0/{phone_id}/messages"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": clean_number,
+        "type": "interactive",
+        "interactive": interactive_obj
+    }
+
+    try:
+        response = requests.post(url, headers=headers, json=payload, timeout=20)
+        res_data = response.json()
+        print(f"[WHATSAPP BUTTON RESPONSE] HTTP {response.status_code}: {json.dumps(res_data)}")
+        if response.status_code not in (200, 201) or "error" in res_data:
+            print("[WHATSAPP BUTTON FALLBACK] Falling back to plain text with guidance...")
+            text_fallback = f"{body_text}\n\nAvailable commands:\n" + "\n".join([f"• Reply '{b['title']}'" for b in buttons])
+            send_whatsapp_text(clean_number, text_fallback)
+        else:
+            msg_id = res_data.get("messages", [{}])[0].get("id")
+            print(f"[WHATSAPP BUTTON SUCCESS] Delivered interactive buttons! Message ID: {msg_id}")
+        return res_data
+    except Exception as e:
+        print(f"[WHATSAPP BUTTON EXCEPTION] Error: {e}")
+        return {"error": str(e)}
+
 def download_whatsapp_media(media_id: str, save_path: str) -> bool:
+
     """
     Download a PDF file or media document sent by the user on WhatsApp.
     """
