@@ -48,7 +48,7 @@ def send_whatsapp_text(to_number: str, text_body: str) -> Dict[str, Any]:
         "to": clean_number,
         "type": "text",
         "text": {
-            "preview_url": True,
+            "preview_url": False,
             "body": text_body,
         },
     }
