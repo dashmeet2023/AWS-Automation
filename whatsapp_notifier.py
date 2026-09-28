@@ -12,6 +12,11 @@ import sys
 import requests
 from typing import Any, Optional, Dict
 
+from dotenv import load_dotenv
+
+# Load environment variables from .env file if present
+load_dotenv()
+
 sys.stdout.reconfigure(encoding="utf-8")
 logger = logging.getLogger("aws_scraper")
 
