@@ -107,13 +107,17 @@ Keep building! Your automated 24/7 pipeline is active.
 ===============================================================
 """
     
-    print("\nSending Daily Digest Email via Gmail API...")
-    try:
-        svc = authenticate_gmail()
-        res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
-        print(f"[SUCCESS] Daily Profile Digest delivered to inbox! ID: {res.get('id')}")
-    except Exception as e:
-        print(f"Error sending profile digest email: {e}")
+    from settings_manager import is_email_notification_enabled
+    if is_email_notification_enabled():
+        print("\nSending Daily Digest Email via Gmail API...")
+        try:
+            svc = authenticate_gmail()
+            res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
+            print(f"[SUCCESS] Daily Profile Digest delivered to inbox! ID: {res.get('id')}")
+        except Exception as e:
+            print(f"Error sending profile digest email: {e}")
+    else:
+        print("[NOTICE] Email notifications are DISABLED by user preference. Skipping Gmail dispatch.")
 
 if __name__ == "__main__":
     track_profile_and_notify()

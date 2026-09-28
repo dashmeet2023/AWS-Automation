@@ -138,13 +138,17 @@ Your autonomous cloud agent will run again tomorrow at 09:00 UTC.
 ===============================================================
 """
     
-    print("\nSending completion email to dashmeetsinghdelhi@gmail.com...")
-    try:
-        svc = authenticate_gmail()
-        res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
-        print(f"[SUCCESS] Completion report sent to inbox! ID: {res.get('id')}")
-    except Exception as e:
-        print(f"Error sending email: {e}")
+    from settings_manager import is_email_notification_enabled
+    if is_email_notification_enabled():
+        print("\nSending completion email to dashmeetsinghdelhi@gmail.com...")
+        try:
+            svc = authenticate_gmail()
+            res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
+            print(f"[SUCCESS] Completion report sent to inbox! ID: {res.get('id')}")
+        except Exception as e:
+            print(f"Error sending email: {e}")
+    else:
+        print("[NOTICE] Email notifications are DISABLED by user setting. Skipping Gmail dispatch.")
 
     # Send WhatsApp notification if configured
     try:
