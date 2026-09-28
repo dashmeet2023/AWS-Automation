@@ -61,6 +61,9 @@ jobs:
         env:
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           BUILDER_SESSION_BASE64: ${{ secrets.BUILDER_SESSION_BASE64 }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_RECIPIENT_NUMBER: ${{ secrets.WHATSAPP_RECIPIENT_NUMBER }}
           PYTHONUNBUFFERED: "1"
         run: python auto_badge_completer.py
 
@@ -68,6 +71,9 @@ jobs:
         env:
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           BUILDER_SESSION_BASE64: ${{ secrets.BUILDER_SESSION_BASE64 }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_RECIPIENT_NUMBER: ${{ secrets.WHATSAPP_RECIPIENT_NUMBER }}
           PYTHONUNBUFFERED: "1"
         run: python profile_tracker.py
 

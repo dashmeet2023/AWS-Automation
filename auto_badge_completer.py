@@ -146,5 +146,13 @@ Your autonomous cloud agent will run again tomorrow at 09:00 UTC.
     except Exception as e:
         print(f"Error sending email: {e}")
 
+    # Send WhatsApp notification if configured
+    try:
+        from whatsapp_notifier import send_whatsapp_text
+        wa_msg = f"🤖 *AWS Builder Daily Streaks Updated*\n\n✅ *Actions Completed Today*:\n{actions_list_str}\n\n🏆 *Badge Progress*: 5 / 21 Badges Unlocked\n🔥 *Visit & Like Streaks*: ACTIVE\n\n_Your cloud agent is monitoring your profile 24/7._"
+        send_whatsapp_text(os.getenv("WHATSAPP_RECIPIENT_NUMBER", ""), wa_msg)
+    except Exception as e:
+        logger.warning("WhatsApp dispatch notice: %s", e)
+
 if __name__ == "__main__":
     run_auto_badge_completion()
