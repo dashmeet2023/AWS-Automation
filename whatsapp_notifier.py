@@ -147,11 +147,14 @@ def send_whatsapp_interactive_buttons(
             }
         })
 
+    clean_body = body_text[:1000] if len(body_text) > 1000 else body_text
+
     interactive_obj = {
         "type": "button",
-        "body": {"text": body_text},
+        "body": {"text": clean_body},
         "action": {"buttons": formatted_buttons}
     }
+
 
     if header_text:
         interactive_obj["header"] = {"type": "text", "text": header_text}

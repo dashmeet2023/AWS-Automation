@@ -17,9 +17,10 @@ from typing import Dict, Any
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify
 
-from whatsapp_notifier import send_whatsapp_text, download_whatsapp_media, clean_value
+from whatsapp_notifier import send_whatsapp_text, send_whatsapp_interactive_buttons, download_whatsapp_media, clean_value
 from settings_manager import set_email_notifications, is_email_notification_enabled
 from publish_article import process_pdf_and_publish
+from bot_brain import generate_smart_bot_response
 
 load_dotenv()
 sys.stdout.reconfigure(encoding="utf-8")
@@ -164,25 +165,34 @@ def receive_message():
                             ]
                             send_whatsapp_interactive_buttons(sender, status_msg, buttons)
 
-                    # 3. Handle Fallback Text Messages with Interactive Buttons
+                    # 3. Handle Text Messages via Gemini AI Conversational Engine
                     elif msg_type == "text":
-                        body = msg.get("text", {}).get("body", "").strip().upper()
+                        raw_query = msg.get("text", {}).get("body", "").strip()
+                        body_upper = raw_query.upper()
 
-                        if body == "YES" or body == "ENABLE":
+                        if body_upper in ("YES", "ENABLE", "ENABLE EMAILS"):
                             set_email_notifications(True)
-                            send_whatsapp_text(sender, "✅ *Email Notifications Enabled!*")
-                        elif body == "NO" or body == "DISABLE":
-                            set_email_notifications(False)
-                            send_whatsapp_text(sender, "🔕 *Email Notifications Disabled!*")
-                        else:
-                            current_setting = "ENABLED ✅" if is_email_notification_enabled() else "DISABLED 🔕"
-                            menu_msg = f"🤖 *AWS Builder Assistant Interactive Control*\n\nEmails are currently *{current_setting}*.\nClick a button below to perform an action:"
+                            confirm_msg = "✅ *Email Notifications Enabled!*\n\nYour Gmail inbox will receive daily status digests and challenge updates."
                             buttons = [
+                                {"id": "btn_disable_email", "title": "🔕 Disable Emails"},
                                 {"id": "btn_upload_pdf", "title": "📄 Upload PDF"},
-                                {"id": "btn_enable_email", "title": "📧 Enable Emails"},
-                                {"id": "btn_disable_email", "title": "🔕 Disable Emails"}
+                                {"id": "btn_check_status", "title": "📊 Check Status"}
                             ]
-                            send_whatsapp_interactive_buttons(sender, menu_msg, buttons)
+                            send_whatsapp_interactive_buttons(sender, confirm_msg, buttons)
+                        elif body_upper in ("NO", "DISABLE", "DISABLE EMAILS"):
+                            set_email_notifications(False)
+                            confirm_msg = "🔕 *Email Notifications Disabled!*\n\nGmail inbox notifications are stopped.\n\n*Note*: Your 24/7 cloud daily streak completion and WhatsApp reports remain 100% active!"
+                            buttons = [
+                                {"id": "btn_enable_email", "title": "📧 Enable Emails"},
+                                {"id": "btn_upload_pdf", "title": "📄 Upload PDF"},
+                                {"id": "btn_check_status", "title": "📊 Check Status"}
+                            ]
+                            send_whatsapp_interactive_buttons(sender, confirm_msg, buttons)
+                        else:
+                            logger.info("Routing query to Gemini AI Bot Brain: '%s'", raw_query)
+                            ai_res = generate_smart_bot_response(raw_query)
+                            send_whatsapp_interactive_buttons(sender, ai_res["text"], ai_res["buttons"])
+
 
 
     except Exception as e:
