@@ -17,3 +17,6 @@ python-dotenv>=1.0.0
 # PDF extraction
 pypdf>=4.0.0
 
+# Webhook Server for Interactive WhatsApp Bot
+flask>=3.0.0
+
