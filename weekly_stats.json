@@ -1,11 +1,12 @@
 {
-  "articles_published": 1,
-  "comments_posted": 3,
+  "articles_published": 0,
+  "comments_posted": 0,
   "target_articles": 1,
   "target_comments": 3,
-  "current_badges": 5,
-  "total_badges": 21,
+  "current_badges": null,
+  "total_badges": null,
   "visit_streak_active": true,
   "like_streak_active": true,
-  "wish_streak_active": true
+  "wish_streak_active": true,
+  "last_reset_week": 40
 }

@@ -41,10 +41,24 @@ def load_weekly_stats() -> dict:
     if os.path.exists(WEEKLY_STATS_FILE):
         try:
             with open(WEEKLY_STATS_FILE, "r", encoding="utf-8") as f:
-                return {**DEFAULT_WEEKLY_STATS, **json.load(f)}
+                data = {**DEFAULT_WEEKLY_STATS, **json.load(f)}
+                return check_and_reset_weekly_counters(data)
         except Exception as e:
             print(f"Warning loading weekly_stats.json: {e}")
-    return DEFAULT_WEEKLY_STATS.copy()
+    return check_and_reset_weekly_counters(DEFAULT_WEEKLY_STATS.copy())
+
+def check_and_reset_weekly_counters(stats: dict) -> dict:
+    """Resets weekly action counters (articles_published, comments_posted) at the start of a new ISO week."""
+    current_year, current_week, _ = datetime.now(timezone.utc).isocalendar()
+    last_reset = stats.get("last_reset_week", None)
+    
+    if last_reset is None or last_reset != current_week:
+        print(f"[WEEKLY RESET] Resetting weekly activity counters to 0 for ISO Week {current_week} (Year {current_year})...")
+        stats["articles_published"] = 0
+        stats["comments_posted"] = 0
+        stats["last_reset_week"] = current_week
+        save_weekly_stats(stats)
+    return stats
 
 def save_weekly_stats(stats: dict) -> None:
     try:
@@ -52,6 +66,7 @@ def save_weekly_stats(stats: dict) -> None:
             json.dump(stats, f, indent=2)
     except Exception as e:
         print(f"Error saving weekly_stats.json: {e}")
+
 
 def generate_weekly_coach_report() -> str:
     """Uses Gemini AI to generate tailored weekly coach report based on user performance."""
