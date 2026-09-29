@@ -47,8 +47,9 @@ def extract_pdf_text(pdf_path: str) -> str:
     return full_text
 
 def format_article_with_gemini(raw_text: str, custom_title: Optional[str] = None) -> Dict[str, Any]:
-    """Uses Gemini 2.5 Flash to convert raw PDF text into a polished AWS Builder Center article JSON."""
+    """Uses Gemini 3.5 Flash Lite to convert raw PDF text into a polished AWS Builder Center article JSON."""
     print("[AI FORMATTER] Formatting PDF text into AWS Builder Article via Gemini...")
+
     
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:

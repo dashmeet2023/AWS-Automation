@@ -27,7 +27,8 @@ logger = logging.getLogger("aws_scraper")
 # ---------------------------------------------------------------------------
 # Confirmed free-tier models on Google AI Studio
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-FALLBACK_MODEL = "gemini-3.6-flash"
+FALLBACK_MODEL = "gemini-flash-lite-latest"
+
 
 # ---------------------------------------------------------------------------
 # Prompt Template
@@ -196,17 +197,19 @@ def extract_challenge_details(
             first_err,
         )
 
-    # Attempt 2 (Retry): Re-send with explicit strict JSON reminder
+    # Attempt 2 (Retry): Re-send with explicit strict JSON reminder using FALLBACK_MODEL
     try:
         retry_contents = [
             prompt,
             STRICT_JSON_RETRY_PROMPT,
         ]
+        logger.info("Retrying extraction with FALLBACK_MODEL (%s)...", FALLBACK_MODEL)
         response = client.models.generate_content(
-            model=model,
+            model=FALLBACK_MODEL,
             contents=retry_contents,
             config=config,
         )
+
         raw_output = response.text or ""
         cleaned = _clean_json_text(raw_output)
         data = json.loads(cleaned)
