@@ -197,13 +197,17 @@ Date: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}
 """
 
     if is_email_notification_enabled():
-        print("\nSending Daily Digest Email via Gmail API...")
-        try:
-            svc = authenticate_gmail()
-            res = send_simple_email("dashmeetsinghdelhi@gmail.com", subject, email_body, service=svc)
-            print(f"[SUCCESS] Daily Profile Digest delivered to inbox! ID: {res.get('id')}")
-        except Exception as e:
-            print(f"Error sending profile digest email: {e}")
+        notification_email = (os.getenv("NOTIFICATION_EMAIL") or "").strip()
+        if not notification_email:
+            logger.warning("NOTIFICATION_EMAIL is not set; skipping daily profile digest email.")
+        else:
+            print("\nSending Daily Digest Email via Gmail API...")
+            try:
+                svc = authenticate_gmail()
+                res = send_simple_email(notification_email, subject, email_body, service=svc)
+                print(f"[SUCCESS] Daily Profile Digest delivered to inbox! ID: {res.get('id')}")
+            except Exception as e:
+                print(f"Error sending profile digest email: {e}")
 
     try:
         from whatsapp_notifier import send_whatsapp_text

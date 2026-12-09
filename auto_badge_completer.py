@@ -295,13 +295,17 @@ Overall Status: {status_summary}
 
     # Email Dispatch
     if is_email_notification_enabled():
-        subject = f"🤖 AWS Builder Streak Report: {status_summary}"
-        try:
-            svc = authenticate_gmail()
-            send_simple_email("dashmeetsinghdelhi@gmail.com", subject, report_text, service=svc)
-            print("[SUCCESS] Honest completion report sent to Gmail inbox!")
-        except Exception as e:
-            print(f"Error sending email: {e}")
+        notification_email = (os.getenv("NOTIFICATION_EMAIL") or "").strip()
+        if not notification_email:
+            logger.warning("NOTIFICATION_EMAIL is not set; skipping email notification.")
+        else:
+            subject = f"🤖 AWS Builder Streak Report: {status_summary}"
+            try:
+                svc = authenticate_gmail()
+                send_simple_email(notification_email, subject, report_text, service=svc)
+                print("[SUCCESS] Honest completion report sent to Gmail inbox!")
+            except Exception as e:
+                print(f"Error sending email: {e}")
 
     # WhatsApp Dispatch
     try:

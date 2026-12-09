@@ -1,6 +1,8 @@
 name: AWS Builder Challenge Pipeline
 
 on:
+  push:
+  pull_request:
   schedule:
     # Runs every Friday at 18:00 UTC (1:00 PM EST / weekend challenge launch time)
     - cron: '0 18 * * 5'
@@ -15,7 +17,32 @@ permissions:
   contents: write
 
 jobs:
+  tests:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Unit Tests
+        run: pytest -q
+
   scrape-and-notify:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:

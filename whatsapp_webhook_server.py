@@ -7,12 +7,15 @@ Listens for incoming WhatsApp messages and PDF attachments from Meta Cloud API.
 - Handles email notification preference toggles (YES / NO)
 """
 
+import hashlib
+import hmac
 import json
 import logging
 import os
+import re
 import sys
 import threading
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify
@@ -29,9 +32,69 @@ logger = logging.getLogger("whatsapp_webhook")
 
 app = Flask(__name__)
 
-VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "aws_builder_webhook_secret_2026")
+VERIFY_TOKEN = clean_value(os.getenv("WHATSAPP_VERIFY_TOKEN"))
+if not VERIFY_TOKEN:
+    raise RuntimeError("WHATSAPP_VERIFY_TOKEN environment variable must be set.")
+
 UPLOADS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
+
+SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def _normalize_phone_number(number: Optional[str]) -> str:
+    """Normalize phone numbers by stripping quotes, '+', spaces, and dashes."""
+    if not number or not isinstance(number, str):
+        return ""
+    return clean_value(number).replace("+", "").replace(" ", "").replace("-", "").strip()
+
+
+def _sanitize_identifier(val: Optional[str]) -> str:
+    """Sanitize a media identifier to safe characters [A-Za-z0-9._-]."""
+    if not val or not isinstance(val, str):
+        return ""
+    base_val = os.path.basename(val.replace("\\", "/").strip())
+    return SAFE_FILENAME_RE.sub("_", base_val).lstrip(".")
+
+
+def sanitize_pdf_filename(filename: Optional[str]) -> Optional[str]:
+    """
+    Sanitize an incoming attachment filename with os.path.basename and allow only
+    [A-Za-z0-9._-], requiring a non-empty stem and .pdf extension.
+    """
+    if not filename or not isinstance(filename, str):
+        return None
+    base_name = os.path.basename(filename.replace("\\", "/").strip())
+    sanitized = SAFE_FILENAME_RE.sub("_", base_name).lstrip(".")
+    if not sanitized or not sanitized.lower().endswith(".pdf"):
+        return None
+    stem, _ = os.path.splitext(sanitized)
+    if not stem or stem in (".", ".."):
+        return None
+    return sanitized
+
+
+def verify_meta_signature(raw_body: bytes, signature_header: Optional[str]) -> bool:
+    """Verify Meta's X-Hub-Signature-256 header using HMAC-SHA256 and WHATSAPP_APP_SECRET."""
+    app_secret = clean_value(os.getenv("WHATSAPP_APP_SECRET"))
+    if not app_secret:
+        logger.error("WHATSAPP_APP_SECRET is not configured; rejecting webhook request.")
+        return False
+    if not signature_header or not isinstance(signature_header, str):
+        return False
+    signature_header = signature_header.strip()
+    if not signature_header.startswith("sha256="):
+        return False
+    expected_digest = hmac.new(
+        app_secret.encode("utf-8"),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    expected_signature = f"sha256={expected_digest}"
+    return hmac.compare_digest(
+        signature_header.encode("utf-8"),
+        expected_signature.encode("utf-8"),
+    )
 
 @app.route("/", methods=["GET"])
 def home():
@@ -51,30 +114,48 @@ def verify_webhook():
     token = request.args.get("hub.verify_token")
     challenge = request.args.get("hub.challenge")
 
-    logger.info("Received GET /webhook verification request. Mode: %s, Token: %s", mode, token)
+    logger.info("Received GET /webhook verification request. Mode: %s", mode)
 
-    if mode == "subscribe" and token == VERIFY_TOKEN:
+    if (
+        mode == "subscribe"
+        and VERIFY_TOKEN
+        and token
+        and hmac.compare_digest(token.encode("utf-8"), VERIFY_TOKEN.encode("utf-8"))
+    ):
         logger.info("Webhook verification SUCCESS! Returning challenge.")
-        return challenge, 200
+        return challenge or "", 200
     else:
-        logger.warning("Webhook verification FAILED. Expected token: %s, got: %s", VERIFY_TOKEN, token)
+        logger.warning("Webhook verification FAILED.")
         return "Verification token mismatch", 403
 
 def async_process_pdf(sender: str, media_id: str, filename: str):
     """Background worker to download and process incoming WhatsApp PDFs."""
     try:
-        save_path = os.path.join(UPLOADS_DIR, f"wa_{media_id}_{filename}")
-        logger.info("Downloading media %s to %s...", media_id, save_path)
-        
-        success = download_whatsapp_media(media_id, save_path)
-        if not success:
-            send_whatsapp_text(sender, f"❌ *Error*: Could not download PDF attachment `{filename}` from Meta servers.")
+        safe_filename = sanitize_pdf_filename(filename)
+        safe_media_id = _sanitize_identifier(media_id)
+        if not safe_filename or not safe_media_id:
+            logger.warning("Invalid PDF filename or media_id in async_process_pdf; aborting.")
+            send_whatsapp_text(sender, "❌ *Error*: Invalid PDF attachment filename or media ID.")
             return
 
-        send_whatsapp_text(sender, f"🧠 *Gemini AI*: Extracted text from `{filename}`. Formatting technical article and launching Playwright publisher... ⚡")
+        uploads_root = os.path.abspath(UPLOADS_DIR)
+        save_path = os.path.abspath(os.path.join(uploads_root, f"wa_{safe_media_id}_{safe_filename}"))
+        if os.path.commonpath([uploads_root, save_path]) != uploads_root:
+            logger.warning("Blocked path traversal attempt in async_process_pdf.")
+            send_whatsapp_text(sender, "❌ *Error*: Invalid PDF attachment path.")
+            return
+
+        logger.info("Downloading media %s to %s...", safe_media_id, save_path)
+        
+        success = download_whatsapp_media(safe_media_id, save_path)
+        if not success:
+            send_whatsapp_text(sender, f"❌ *Error*: Could not download PDF attachment `{safe_filename}` from Meta servers.")
+            return
+
+        send_whatsapp_text(sender, f"🧠 *Gemini AI*: Extracted text from `{safe_filename}`. Formatting technical article and launching Playwright publisher... ⚡")
 
         # Run end-to-end PDF publish pipeline
-        result = process_pdf_and_publish(save_path, custom_title=f"Article from {filename}")
+        result = process_pdf_and_publish(save_path, custom_title=f"Article from {safe_filename}")
         
         pub_title = result.get("title", "New Tech Article")
         pub_url = result.get("url", "https://builder.aws.com")
@@ -90,11 +171,19 @@ def receive_message():
     Meta WhatsApp Webhook Event Receiver.
     Processes incoming text messages (YES/NO/STATUS) and document attachments (.pdf).
     """
-    data = request.get_json()
+    raw_body = request.get_data()
+    sig_header = request.headers.get("X-Hub-Signature-256")
+    if not verify_meta_signature(raw_body, sig_header):
+        logger.warning("Rejected POST /webhook request due to missing or invalid X-Hub-Signature-256.")
+        return jsonify({"error": "Invalid signature"}), 403
+
+    data = request.get_json(silent=True)
     logger.info("Incoming Webhook Event Payload: %s", json.dumps(data, indent=2))
 
-    if not data:
+    if not isinstance(data, dict) or not data:
         return jsonify({"status": "no data"}), 400
+
+    allowed_sender = _normalize_phone_number(os.getenv("WHATSAPP_RECIPIENT_NUMBER"))
 
     try:
         entries = data.get("entry", [])
@@ -107,6 +196,18 @@ def receive_message():
                 for msg in messages:
                     sender = msg.get("from")
                     msg_type = msg.get("type")
+                    normalized_sender = _normalize_phone_number(sender)
+
+                    if (
+                        not allowed_sender
+                        or not normalized_sender
+                        or not hmac.compare_digest(
+                            normalized_sender.encode("utf-8"),
+                            allowed_sender.encode("utf-8"),
+                        )
+                    ):
+                        logger.warning("Ignoring message from unauthorized sender: %s", sender)
+                        continue
 
                     logger.info("Processing incoming message from %s (type: %s)", sender, msg_type)
 
@@ -114,13 +215,19 @@ def receive_message():
                     if msg_type == "document":
                         doc = msg.get("document", {})
                         media_id = doc.get("id")
-                        filename = doc.get("filename", "document.pdf")
-                        mime_type = doc.get("mime_type", "")
+                        raw_filename = doc.get("filename", "document.pdf")
+                        safe_filename = sanitize_pdf_filename(raw_filename)
+                        safe_media_id = _sanitize_identifier(media_id)
 
-                        send_whatsapp_text(sender, f"📥 *PDF Received!* (`{filename}`)\nStarting Gemini AI Article Generation pipeline...")
+                        if not safe_filename or not safe_media_id:
+                            logger.warning("Rejected invalid or non-PDF document upload: filename=%r", raw_filename)
+                            send_whatsapp_text(sender, "❌ *Unsupported File*: Please attach a valid `.pdf` document.")
+                            continue
+
+                        send_whatsapp_text(sender, f"📥 *PDF Received!* (`{safe_filename}`)\nStarting Gemini AI Article Generation pipeline...")
 
                         # Process in background thread so Meta gets immediate HTTP 200
-                        t = threading.Thread(target=async_process_pdf, args=(sender, media_id, filename))
+                        t = threading.Thread(target=async_process_pdf, args=(sender, safe_media_id, safe_filename))
                         t.start()
 
                     # 2. Handle Interactive Button Click Events
@@ -204,6 +311,5 @@ def receive_message():
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
     print(f"🚀 Starting Interactive WhatsApp Webhook Server on port {port}...")
-    print(f"🔑 Webhook Verification Token: '{VERIFY_TOKEN}'")
     print(f"🌐 Webhook URL Path: http://localhost:{port}/webhook")
     app.run(host="0.0.0.0", port=port, debug=False)

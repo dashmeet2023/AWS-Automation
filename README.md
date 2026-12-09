@@ -1,76 +1,78 @@
-# AWS Builder Center Autonomous Multi-Cloud & AI Branding Automation 🚀
+# AWS Builder Center Automation Pipeline
 
 [![AWS Builder Center Automation](https://img.shields.io/badge/AWS-Builder_Center_Automation-ff9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://builder.aws.com)
-[![Google Gemini AI](https://img.shields.io/badge/AI-Google_Gemini_3.5_Flash-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev)
+[![Google Gemini AI](https://img.shields.io/badge/AI-Google_Gemini-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev)
 [![Meta WhatsApp API](https://img.shields.io/badge/WhatsApp-Meta_Cloud_API-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://developers.facebook.com)
 [![GitHub Actions](https://img.shields.io/badge/Cloud_CI/CD-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/dashmeet2023/AWS-Automation/actions)
 
-An end-to-end, 100% automated multi-cloud system for [AWS Builder Center](https://builder.aws.com) (`@dashmeetsingh1222`). The pipeline scrapes challenges/hackathons, detects physical swag rewards (`🧥 [JACKET ALERT]`), generates Gemini AI solution plans, auto-executes daily profile visit/like/wishlist streaks, dispatches daily digests to Gmail & Meta WhatsApp Cloud API, handles 2-way AI branding features (PDF-to-Article publishing, Bio-based article recommendations, Sunday AI Performance Coach), and runs 24/7 on GitHub Actions.
+An automated pipeline for [AWS Builder Center](https://builder.aws.com) that scrapes challenges and hackathons, generates Google Gemini implementation plans, tracks profile badge progress, and dispatches digests via Gmail and Meta WhatsApp Cloud API. It also provides local scripts for PDF-to-article publishing, bio-based article suggestions, a weekly summary coach, and an optional self-hosted WhatsApp webhook server. The scheduled pipeline runs on GitHub Actions on 3 cron schedules (daily at **09:00 UTC**, Friday at **18:00 UTC**, and Saturday at **06:00 UTC**) plus manual trigger (`workflow_dispatch`).
 
 ---
 
-## 🍽️ System Overview & Core Capabilities
+## System Overview & Core Capabilities
 
 | Module | Core Functionality | Execution / Status |
 | :--- | :--- | :--- |
-| 🤖 **Challenge & Swag Engine** (`main.py`, `scraper.py`) | Scrapes `builder.aws.com` & `/build/hackathons`, extracts deadlines & prizes with Gemini AI, flags `🧥 [JACKET ALERT]` rewards, and generates implementation plans. | ✅ LIVE (GitHub Actions 24/7) |
-| ⚡ **Autonomous Badge Completer** (`auto_badge_completer.py`) | Restores authenticated session (`builder_session.json`), executes daily visits for 30-Day & 90-Day Visit Streaks, auto-likes community feeds, and votes on wishlists. | ✅ LIVE (GitHub Actions 24/7) |
-| 📊 **Daily Profile Progress Tracker** (`profile_tracker.py`) | Monitors profile badge progress (5 / 21 Badges Unlocked), tracks remaining 16 badges, and dispatches daily digests. | ✅ LIVE (GitHub Actions 24/7) |
-| 💬 **Meta WhatsApp Cloud API** (`whatsapp_notifier.py`) | Sends text digests, template fallbacks, and native clickable interactive buttons directly to user's phone (`+918448646163`). | ✅ LIVE |
-| 🧠 **Conversational AI Bot Brain** (`bot_brain.py`) | Dual-engine AI assistant powered by Gemini 3.5 Flash Lite. Reads live local system context (streaks, badges, settings, swag radar) to answer automator questions and general AWS/coding queries. | ✅ LIVE |
-| 🔌 **Interactive WhatsApp Webhook Server** (`whatsapp_webhook_server.py`) | Flask Webhook server receiving WhatsApp events, handling button clicks (`[📄 Upload PDF]`, `[📧 Toggle Email]`, `[📊 Check Status]`), and auto-publishing incoming PDF attachments. | ✅ LIVE |
-| 📝 **Option 1: PDF-to-Article Publisher** (`publish_article.py`) | Extracts text from uploaded PDF documents (`pypdf`), formats them with Gemini AI into Markdown tech articles, and publishes to AWS Builder Center via Playwright. | ✅ LIVE |
-| 💡 **Option 2: Bio Interest Matcher** (`article_suggester.py`) | Matches user bio interests with active challenges and sends personalized article suggestions to WhatsApp. | ✅ LIVE |
-| 🏋️ **Option 3: Sunday AI Performance Coach** (`weekly_coach.py`) | Evaluates weekly badge progress, visit streaks, likes, and wishlist votes, sending a dynamic celebratory/alert coach report on weekends. | ✅ LIVE (Weekend Cron) |
-| 🔕 **Toggleable Settings Manager** (`settings_manager.py`) | Allows toggling Gmail email notifications (`user_settings.json`) without affecting daily visit/like/wishlist streaks, scrapers, or WhatsApp updates. | ✅ LIVE |
+| 🤖 **Challenge & Planning Engine** (`main.py`, `scraper.py`) | Scrapes `builder.aws.com` and `/build/hackathons`, extracts deadlines and prizes with Gemini AI, and generates implementation plans. | Scheduled (GitHub Actions) |
+| 📊 **Daily Profile Progress Tracker** (`profile_tracker.py`) | Monitors profile badge progress on AWS Builder Center and dispatches daily digests. | Scheduled (GitHub Actions) |
+| 💬 **Meta WhatsApp Cloud API** (`whatsapp_notifier.py`) | Sends text digests, template fallbacks, and interactive button messages to the configured recipient phone (`+<your_whatsapp_number>`). | Scheduled (GitHub Actions) |
+| 🧠 **Conversational AI Bot Brain** (`bot_brain.py`) | Gemini-powered assistant that reads local system context (streaks, badges, settings) to answer user queries via the webhook. | Optional (self-hosted webhook) |
+| 🔌 **Interactive WhatsApp Webhook Server** (`whatsapp_webhook_server.py`) | Flask webhook server receiving WhatsApp events, handling button clicks (`[📄 Upload PDF]`, `[📧 Toggle Email]`, `[📊 Check Status]`), and triggering PDF-to-article publishing. Not deployed by the workflow. | Optional (self-hosted webhook) |
+| 📝 **Option 1: PDF-to-Article Publisher** (`publish_article.py`) | Extracts text from PDF documents (`pypdf`), formats them with Gemini AI into Markdown tech articles, and publishes to AWS Builder Center via Playwright. | Run locally |
+| 💡 **Option 2: Bio Interest Matcher** (`article_suggester.py`) | Matches user bio interests with active challenges and sends personalized article suggestions to WhatsApp. | Run locally |
+| 🏋️ **Option 3: Sunday AI Performance Coach** (`weekly_coach.py`) | Evaluates weekly badge progress and activity metrics, sending a summary report to WhatsApp. | Run locally |
+| 🔕 **Toggleable Settings Manager** (`settings_manager.py`) | Allows toggling Gmail email notifications (`user_settings.json`) without affecting scrapers or WhatsApp updates. | Optional (self-hosted webhook) |
 
 ---
 
-## 🏗️ Architecture & Directory Structure
+## Architecture & Directory Structure
 
 ```text
 AWS-Automation/
 ├── .github/
 │   └── workflows/
-│       └── challenge-check.yml       # Scheduled 24/7 GitHub Actions workflow (2:30 PM IST / 09:00 UTC)
-├── main.py                           # Challenge scraper, Gemini AI planner, swag detector & notifier
+│       └── challenge-check.yml       # Scheduled GitHub Actions workflow + push/PR pytest job
+├── tests/
+│   └── test_whatsapp_webhook.py      # Unit tests for webhook verification, auth, and sanitization
+├── main.py                           # Challenge scraper, Gemini AI planner, and notifier
 ├── scraper.py                        # Playwright SPA scraper using domcontentloaded network resilience
-├── auto_badge_completer.py           # Autonomous badge & streak completer (30-day/90-day visit, like, wishlist)
-├── profile_tracker.py                # Daily profile badge digest & tracker (5/21 badges unlocked)
+├── auto_badge_completer.py           # Session-based daily activity script
+├── profile_tracker.py                # Daily profile badge digest & tracker
 ├── whatsapp_notifier.py              # Meta WhatsApp Cloud API dispatcher (text, template fallback, buttons)
-├── whatsapp_webhook_server.py        # Flask Webhook server for real-time WhatsApp interactive button & PDF uploads
-├── bot_brain.py                      # Gemini 3.5 Flash Lite Conversational Engine with live system context
+├── whatsapp_webhook_server.py        # Optional self-hosted Flask webhook server for WhatsApp events & PDF uploads
+├── bot_brain.py                      # Gemini conversational engine with local system context
 ├── publish_article.py                # Option 1: PDF-to-Article Auto Publisher (pypdf + Gemini + Playwright)
 ├── article_suggester.py              # Option 2: Bio interest matcher & daily challenge article suggester
-├── weekly_coach.py                   # Option 3: Sunday AI Performance Coach evaluating weekly metrics
+├── weekly_coach.py                   # Option 3: Weekly performance summary script
 ├── settings_manager.py               # User preference settings manager (email notification toggles)
 ├── user_settings.json                # User preferences storage file (email notification state)
 ├── weekly_stats.json                 # Weekly metric & streak tracker storage file
-├── builder_session.json              # Playwright authenticated session state storage file
+├── pytest.ini                        # Pytest configuration scoping discovery to tests/
 ├── requirements.txt                  # Python dependencies
-└── README.md                         # Detailed system documentation
+└── README.md                         # System documentation
 ```
 
 ---
 
-## ⚙️ Required Credentials & Environment Variables
+## Required Credentials & Environment Variables
 
-Place these in your `.env` file for local runs or in **GitHub Repository Secrets** for cloud automation:
+Place these in your `.env` file for local runs or in **GitHub Repository Secrets** for scheduled runs:
 
 | Secret / Environment Variable | Description |
 | :--- | :--- |
-| `GEMINI_API_KEY` | Google Gemini API Key from Google AI Studio. |
-| `NOTIFICATION_EMAIL` | Recipient email address for Gmail digests (`dashmeetsinghdelhi@gmail.com`). |
-| `GMAIL_TOKEN_BASE64` | Base64-encoded `token.json` for Gmail OAuth 2.0 dispatch. |
-| `BUILDER_SESSION_BASE64` | Base64-encoded `builder_session.json` for Playwright state restoration. |
-| `WHATSAPP_TOKEN` | Meta WhatsApp Cloud API Permanent/User Access Token. |
-| `WHATSAPP_PHONE_NUMBER_ID` | Meta WhatsApp Cloud API Phone Number ID (`1401246306399560`). |
-| `WHATSAPP_RECIPIENT_NUMBER` | Recipient WhatsApp phone number (`918448646163`). |
-| `WHATSAPP_VERIFY_TOKEN` | Secret token for Meta Webhook verification (`aws_builder_webhook_secret_2026`). |
+| `GEMINI_API_KEY` | Google Gemini API Key from Google AI Studio (`your_gemini_api_key`). |
+| `NOTIFICATION_EMAIL` | Recipient email address for Gmail digests (`your_email@example.com`). |
+| `GMAIL_TOKEN_BASE64` | Base64-encoded `token.json` for Gmail OAuth 2.0 dispatch (`your_base64_gmail_token`). |
+| `BUILDER_SESSION_BASE64` | Base64-encoded `builder_session.json` for Playwright state restoration (`your_base64_builder_session`). |
+| `WHATSAPP_TOKEN` | Meta WhatsApp Cloud API Permanent/User Access Token (`your_meta_whatsapp_token`). |
+| `WHATSAPP_PHONE_NUMBER_ID` | Meta WhatsApp Cloud API Phone Number ID (`your_whatsapp_phone_number_id`). |
+| `WHATSAPP_RECIPIENT_NUMBER` | Recipient WhatsApp phone number (`your_whatsapp_recipient_number`). |
+| `WHATSAPP_VERIFY_TOKEN` | Secret token for Meta Webhook verification (`your_whatsapp_verify_token`). |
+| `WHATSAPP_APP_SECRET` | Meta App Secret used to verify `X-Hub-Signature-256` HMAC-SHA256 signatures on incoming webhook POST requests (`your_meta_app_secret`). |
 
 ---
 
-## 🛠️ Local Setup Instructions
+## Local Setup Instructions
 
 ### 1. Prerequisites
 - **Python 3.12+**
@@ -95,82 +97,103 @@ playwright install chromium
 Create a `.env` file in the project directory:
 ```env
 GEMINI_API_KEY=your_gemini_api_key
-NOTIFICATION_EMAIL=dashmeetsinghdelhi@gmail.com
+NOTIFICATION_EMAIL=your_email@example.com
 WHATSAPP_TOKEN=your_meta_whatsapp_token
-WHATSAPP_PHONE_NUMBER_ID=1401246306399560
-WHATSAPP_RECIPIENT_NUMBER=918448646163
-WHATSAPP_VERIFY_TOKEN=aws_builder_webhook_secret_2026
+WHATSAPP_PHONE_NUMBER_ID=your_whatsapp_phone_number_id
+WHATSAPP_RECIPIENT_NUMBER=your_whatsapp_recipient_number
+WHATSAPP_VERIFY_TOKEN=your_whatsapp_verify_token
+WHATSAPP_APP_SECRET=your_meta_app_secret
 ```
 
 ---
 
-## 🚀 Usage & Script Commands
+## Usage & Script Commands
 
-### 1. Main Pipeline Execution (Scraper + Streaks + AI Planner)
+### 1. Main Pipeline Execution (Scraper + AI Planner + Notifier)
 ```powershell
 python main.py
 ```
 
-### 2. Autonomous Badge & Streak Completer
-```powershell
-python auto_badge_completer.py
-```
-
-### 3. Daily Profile Tracker
+### 2. Daily Profile Tracker
 ```powershell
 python profile_tracker.py
 ```
 
-### 4. Option 1: PDF-to-Article Auto Publisher
+### 3. Option 1: PDF-to-Article Auto Publisher
 ```powershell
 python publish_article.py "path\to\your_document.pdf"
 ```
 
-### 5. Option 2: Bio Interest Article Suggester
+### 4. Option 2: Bio Interest Article Suggester
 ```powershell
 python article_suggester.py
 ```
 
-### 6. Option 3: Sunday AI Performance Coach
+### 5. Option 3: Weekly Performance Summary
 ```powershell
 python weekly_coach.py
 ```
 
-### 7. Interactive WhatsApp Webhook Server
+### 6. Optional Self-Hosted WhatsApp Webhook Server
 ```powershell
 python whatsapp_webhook_server.py
 ```
 
 ---
 
-## 📱 Meta WhatsApp Interactive Bot & Webhook Setup
+## Meta WhatsApp Interactive Bot & Webhook Setup (Optional / Self-Hosted)
 
-To connect Meta WhatsApp Cloud API to your interactive webhook server for real-time button clicks and PDF uploads:
+The webhook server is **not** deployed by GitHub Actions. To run it yourself for real-time button clicks and PDF uploads:
 
-1. Start local webhook server:
+1. Start the local webhook server:
    ```powershell
    python whatsapp_webhook_server.py
    ```
-2. Start ngrok tunnel:
+2. Expose it over HTTPS (for example, via ngrok):
    ```powershell
    ngrok http 5000
    ```
 3. Open **Meta Developer Console** -> **WhatsApp** -> **Configuration** -> **Webhook**:
    - **Callback URL:** `https://your-ngrok-url.ngrok-free.app/webhook`
-   - **Verify Token:** `aws_builder_webhook_secret_2026`
+   - **Verify Token:** `your_whatsapp_verify_token`
 4. Save and subscribe to `messages`.
 
 ---
 
-## 🤖 24/7 Cloud Automation (GitHub Actions)
+## GitHub Actions Automation
 
-The workflow (`.github/workflows/challenge-check.yml`) runs automatically:
-- **Daily Cron:** Runs every day at **2:30 PM IST** (09:00 UTC).
-- **Weekend Cron:** Extra checks on Friday & Saturday for weekend challenge drops.
-- **Manual Trigger:** Can be manually executed at any time from GitHub Actions UI (**Actions > AWS Builder Challenge Pipeline > Run workflow**).
+The workflow (`.github/workflows/challenge-check.yml`) runs on:
+- **3 Cron Schedules:**
+  - Daily at **09:00 UTC**
+  - Fridays at **18:00 UTC**
+  - Saturdays at **06:00 UTC**
+- **Manual Trigger:** Can be executed on demand from GitHub Actions UI (**Actions > AWS Builder Challenge Pipeline > Run workflow**).
+- **CI Tests:** A separate `tests` job runs `pytest -q` on `push` and `pull_request` events.
 
 ---
 
-## 🛡️ License
+## Security
 
-Private repository developed for automated AWS Builder Center challenge scraping, profile streak maintenance, and AI-driven content generation.
+- **Secret Management:** Credentials and tokens are stored in **GitHub Repository Secrets** for CI/scheduled runs or in a local `.env` file (excluded via `.gitignore`), never hardcoded in source files.
+- **Webhook Signature Verification:** `POST /webhook` verifies Meta's `X-Hub-Signature-256` header against the raw request body using HMAC-SHA256 with `WHATSAPP_APP_SECRET` (`hmac.compare_digest`), returning `403` on missing or mismatched signatures.
+- **Sender Allowlist:** Incoming webhook messages are processed only when the normalized sender matches `WHATSAPP_RECIPIENT_NUMBER`.
+- **Filename Sanitization:** Uploaded document filenames are stripped with `os.path.basename`, restricted to `[A-Za-z0-9._-]`, required to end with `.pdf`, and checked to remain inside `uploads/`.
+- **Startup Token Enforcement:** `WHATSAPP_VERIFY_TOKEN` is required at server startup (raising `RuntimeError` if unset) and is never logged or printed.
+
+---
+
+## Testing
+
+Run the unit test suite locally with:
+
+```powershell
+pytest -q
+```
+
+All tests in `tests/test_whatsapp_webhook.py` stub `whatsapp_notifier`, `settings_manager`, `publish_article`, and `bot_brain` so they run offline without API keys or external network requests. The `tests` job in `.github/workflows/challenge-check.yml` executes `pytest -q` automatically on `push` and `pull_request`.
+
+---
+
+## License
+
+Private repository developed for automated AWS Builder Center challenge scraping, profile tracking, and AI-assisted content workflows.
